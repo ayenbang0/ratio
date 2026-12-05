@@ -158,6 +158,16 @@ test('deficit is filled by injected cards without ever reloading the page', asyn
     await H.poll(page, () => Array.from(document.querySelectorAll('[data-ratio-synthetic]'))
       .some((el) => el.textContent.includes('e2e-nature') && el.style.display !== 'none'),
       { timeoutMs: 20000, message: 'nature synthetic card injected and visible' });
+    // If this fails: injected home cards are drawn at a card-specific size
+    // (e.g. 168px horizontal) instead of matching native grid siblings.
+    const widths = await page.evaluate(() => {
+      const w = (el) => el.getBoundingClientRect().width;
+      const native = Array.from(document.querySelectorAll('ytd-rich-item-renderer')).find((el) => w(el) > 0);
+      const synth = document.querySelector('[data-ratio-synthetic]');
+      return { native: w(native), synth: w(synth), border: getComputedStyle(synth).borderTopStyle };
+    });
+    assert.ok(Math.abs(widths.native - widths.synth) <= 2, 'injected width ' + widths.synth + ' vs native ' + widths.native);
+    assert.equal(widths.border, 'none');
     // Outlast the scroll pipeline (5 passes) and any reload backoff.
     await new Promise((r) => setTimeout(r, 4000));
     const marker = await page.evaluate(() => window.__ratioNoReloadMarker === true);

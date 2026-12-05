@@ -23,6 +23,11 @@
    * @typedef {Object} SurfaceConfig
    * @property {string} container CSS selector for the card list.
    * @property {string} cards CSS selector for individual cards.
+   * @property {"grid"|"list"} layout How an injected card is drawn: "grid"
+   *   = vertical card sized like a native grid sibling; "list" = horizontal
+   *   row with a native-width thumbnail.
+   * @property {number} thumbWidth Fallback thumbnail width (px) for "list"
+   *   layouts when no native sibling is rendered to measure.
    */
 
   const SHORTS_SHELF_SELECTOR = 'ytd-reel-shelf-renderer ytd-reel-item-renderer';
@@ -49,28 +54,40 @@
     home: {
       container: 'ytd-rich-grid-renderer #contents, ytd-browse[page-subtype="home"] #contents',
       cards: 'ytd-rich-item-renderer',
+      layout: 'grid',
+      thumbWidth: 0,
     },
     search: {
       container: 'ytd-search #contents, ytd-search-results-renderer #contents',
       cards: 'ytd-video-renderer',
+      layout: 'list',
+      thumbWidth: 360,
     },
     watchSidebar: {
       container: '#related, ytd-watch-next-secondary-results-renderer #items',
       cards: 'ytd-compact-video-renderer',
+      layout: 'list',
+      thumbWidth: 168,
     },
     shorts: {
       // Dedicated Shorts feed uses a reel player stack; shelf items are
       // handled inside home/search via SHORTS_SHELF_SELECTOR.
       container: 'ytd-shorts #contents, ytd-reel-video-renderer-renderer, #shorts-container',
       cards: 'ytd-reel-video-renderer, ytd-reel-item-renderer, ytd-shorts',
+      layout: 'list',
+      thumbWidth: 168,
     },
     history: {
       container: 'ytd-browse[page-subtype="history"] #contents, ytd-search #contents',
       cards: 'ytd-video-renderer',
+      layout: 'list',
+      thumbWidth: 246,
     },
     subscriptions: {
       container: 'ytd-browse[page-subtype="subscriptions"] #contents, ytd-rich-grid-renderer #contents',
       cards: 'ytd-rich-item-renderer',
+      layout: 'grid',
+      thumbWidth: 0,
     },
   };
   // Shelf shorts are matched alongside grid/video cards on browsing surfaces.
@@ -398,26 +415,47 @@
     return { ok: true, reason: 'ok' };
   }
 
-  // Builds a clearly-labeled Ratio placeholder card for a targeted-supply
-  // candidate. Parseable by extractCandidate via data attributes; navigates
-  // to the real video on click. Styled inline to avoid YouTube Polymer CSS.
-  function createCard(candidate) {
-    if (!candidate || !candidate.videoId) return null;
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
-    const wrapper = document.createElement('div');
-    wrapper.setAttribute('data-ratio-synthetic', 'true');
-    wrapper.setAttribute('data-ratio-video-id', candidate.videoId);
-    wrapper.setAttribute('data-ratio-title', candidate.title || '');
-    wrapper.setAttribute('data-ratio-channel', candidate.channelName || '');
-    wrapper.setAttribute('data-ratio-description', candidate.description || '');
-    wrapper.style.cssText =
-      'display:flex;gap:12px;padding:12px;border:1px dashed var(--yt-spec-10-percent-layer, #ccc);' +
-      'border-radius:12px;margin:8px 0;background:var(--yt-spec-base-background, #fff);';
+  const GRID_FALLBACK_WIDTH_PX = 320;
+  const GRID_FALLBACK_MARGIN = '0 8px 24px';
+  const LIST_FALLBACK_MARGIN = '16px 0 0';
+
+  // First native (non-synthetic) card of the surface that is actually laid
+  // out; hidden cards measure 0 and would give a bogus size.
+  function findRenderedNativeCard(surface, containerEl) {
+    const cfg = SURFACES[surface];
+    if (!cfg || !containerEl) return null;
+    for (const el of qsa(containerEl, cfg.cards)) {
+      if (typeof el.hasAttribute === 'function' && el.hasAttribute('data-ratio-synthetic')) continue;
+      if (typeof el.getBoundingClientRect === 'function' && el.getBoundingClientRect().width > 0) return el;
+    }
+    return null;
+  }
+
+  // Preconditions: native is a rendered element or null. Returns the native
+  // card's box width, computed margin and thumbnail width, falling back to
+  // the surface constants when there is nothing to measure.
+  function measureNative(native, cfg) {
+    const isGrid = cfg.layout === 'grid';
+    const fallbackMargin = isGrid ? GRID_FALLBACK_MARGIN : LIST_FALLBACK_MARGIN;
+    if (!native) {
+      return { width: GRID_FALLBACK_WIDTH_PX, margin: fallbackMargin, thumbWidth: cfg.thumbWidth };
+    }
+    const style = getComputedStyle(native);
+    const thumb = qs(native, 'ytd-thumbnail, a#thumbnail');
+    const thumbWidth = thumb ? thumb.getBoundingClientRect().width : 0;
+    return {
+      width: native.getBoundingClientRect().width,
+      margin: style.margin || fallbackMargin,
+      thumbWidth: thumbWidth > 0 ? thumbWidth : cfg.thumbWidth,
+    };
+  }
+
+  function buildThumb(candidate, videoUrl, widthCss) {
     const thumb = document.createElement('a');
-    thumb.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(candidate.videoId);
+    thumb.href = videoUrl;
     thumb.setAttribute('aria-label', candidate.title || candidate.videoId);
     thumb.style.cssText =
-      'display:block;width:168px;min-width:168px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;' +
+      `display:block;width:${widthCss};flex:none;aspect-ratio:16/9;border-radius:12px;overflow:hidden;` +
       'background:#000;color:#fff;text-decoration:none;';
     const img = document.createElement('img');
     img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(candidate.videoId) + '/hqdefault.jpg';
@@ -425,10 +463,14 @@
     img.loading = 'lazy';
     img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
     thumb.appendChild(img);
+    return thumb;
+  }
+
+  function buildMeta(candidate, videoUrl) {
     const meta = document.createElement('div');
     meta.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0;';
     const titleLink = document.createElement('a');
-    titleLink.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(candidate.videoId);
+    titleLink.href = videoUrl;
     titleLink.textContent = candidate.title || candidate.videoId;
     titleLink.style.cssText = 'font-weight:600;color:inherit;text-decoration:none;';
     const chan = document.createElement('div');
@@ -440,8 +482,48 @@
     meta.appendChild(titleLink);
     meta.appendChild(chan);
     meta.appendChild(badge);
-    wrapper.appendChild(thumb);
-    wrapper.appendChild(meta);
+    return meta;
+  }
+
+  // Layout strategies keyed by SurfaceConfig.layout. Each returns the
+  // wrapper style and the thumbnail width CSS for the measured native card.
+  const CARD_LAYOUTS = {
+    // Vertical card: same width and margin as a native grid sibling,
+    // 16:9 thumbnail above title and channel.
+    grid: (m) => ({
+      wrapperCss:
+        `display:inline-flex;flex-direction:column;vertical-align:top;box-sizing:border-box;gap:12px;` +
+        `width:${m.width}px;margin:${m.margin};`,
+      thumbWidth: '100%',
+    }),
+    // Horizontal row: thumbnail at the native surface thumbnail width.
+    list: (m) => ({
+      wrapperCss: `display:flex;gap:16px;box-sizing:border-box;margin:${m.margin};`,
+      thumbWidth: `${m.thumbWidth}px`,
+    }),
+  };
+
+  // Builds a clearly-labeled Ratio placeholder card for a targeted-supply
+  // candidate. Parseable by extractCandidate via data attributes; navigates
+  // to the real video on click. Styled inline to avoid YouTube Polymer CSS.
+  // Preconditions: surface is a SURFACES key (else null); containerEl is the
+  // surface's card container, used to measure a native sibling.
+  function createCard(candidate, surface, containerEl) {
+    if (!candidate || !candidate.videoId) return null;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const cfg = SURFACES[surface];
+    if (!cfg) return null;
+    const layout = CARD_LAYOUTS[cfg.layout](measureNative(findRenderedNativeCard(surface, containerEl), cfg));
+    const videoUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(candidate.videoId);
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-ratio-synthetic', 'true');
+    wrapper.setAttribute('data-ratio-video-id', candidate.videoId);
+    wrapper.setAttribute('data-ratio-title', candidate.title || '');
+    wrapper.setAttribute('data-ratio-channel', candidate.channelName || '');
+    wrapper.setAttribute('data-ratio-description', candidate.description || '');
+    wrapper.style.cssText = layout.wrapperCss;
+    wrapper.appendChild(buildThumb(candidate, videoUrl, layout.thumbWidth));
+    wrapper.appendChild(buildMeta(candidate, videoUrl));
     return wrapper;
   }
 

@@ -115,3 +115,20 @@ test('fetchTargetedCandidates harvests matching videos from search HTML', async 
     globalThis.fetch = realFetch;
   }
 });
+
+// If this fails: the query cap only stops the inner keyword loop, so many
+// starved buckets each fire their own searches and exceed the global cap.
+test('queriesForDeficit caps total queries across all starved buckets', () => {
+  const profile = core.model.createDefaultProfile();
+  const status = {};
+  for (let b = 0; b < 5; b++) {
+    const cat = core.model.createCategory({ name: 'Cat' + b, color: '#000' });
+    for (let i = 0; i < 3; i++) cat.rules.push(core.model.createRule('keyword', `kw${b}_${i}`));
+    profile.categories.push(cat);
+    status[cat.id] = 2;
+  }
+  const queries = core.targetedSupply.queriesForDeficit(profile, status);
+  assert.equal(queries.length, 6);
+  // Earlier buckets win the cap; later buckets are not queried at all.
+  assert.deepEqual(new Set(queries.map((q) => q.bucketId)), new Set(Object.keys(status).slice(0, 2)));
+});

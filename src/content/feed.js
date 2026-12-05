@@ -87,7 +87,8 @@
         fetched = await targetedSupply.fetchTargetedCandidates(
           state.profile, deficitStatus, state.pool, state.surface
         );
-      } catch (_e) {
+      } catch (e) {
+        console.warn('[Ratio] targeted fill failed', e);
         fetched = []; // Search refused: fall through to the scroll pipeline.
       }
       if (!fetched.length) return false;
@@ -100,7 +101,8 @@
       let result;
       try {
         result = cores().composer.compose(reclassified, state.profile, baselineSlots);
-      } catch (_e) {
+      } catch (e) {
+        console.warn('[Ratio] targeted fill failed', e);
         return false;
       }
       const alreadyOnPage = content.dom.collectRenderedIds(
@@ -121,10 +123,10 @@
       content.dom.removeExistingSynthetics(containerEl);
       for (const cand of toInject) {
         try {
-          const node = state.adapter.createCard(cand);
+          const node = state.adapter.createCard(cand, state.surface, containerEl);
           if (node) containerEl.appendChild(node);
-        } catch (_e) {
-          /* One bad card must not block the rest. */
+        } catch (e) {
+          console.warn('[Ratio] targeted fill failed', e); // One bad card must not block the rest.
         }
       }
       recompose(containerEl);
@@ -208,8 +210,8 @@
             // 1) Targeted fetch + inject first (exact-ratio, no jank).
             try {
               await fillWithTargetedSupply(containerEl, result.supplyStatus, baselineSlots);
-            } catch (_e) {
-              /* Fall through to the scroll pipeline. */
+            } catch (e) {
+              console.warn('[Ratio] targeted fill failed', e); // Fall through to the scroll pipeline.
             }
             // 2) Re-check; fall back to scroll pipeline for residual deficit.
             let recheck;

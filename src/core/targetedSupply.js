@@ -144,24 +144,27 @@
       .slice(0, 1);
   }
 
+  const MAX_TOTAL_QUERIES = MAX_QUERIES_PER_DEFICIT * 2;
+
+  // Contract: returns at most MAX_TOTAL_QUERIES queries across ALL buckets,
+  // in deficitStatus key order; earlier buckets win the cap.
   function queriesForDeficit(profile, deficitStatus) {
     const queries = [];
     const categories = (profile && profile.categories) || [];
     for (const bucketId of Object.keys(deficitStatus || {})) {
+      if (queries.length >= MAX_TOTAL_QUERIES) break;
       if (bucketId === 'other') continue;
       const cat = categories.find((c) => c.id === bucketId);
       if (!cat) continue;
-      const keywords = keywordsOf(cat);
-      for (const kw of keywords) {
-        queries.push({ bucketId, query: kw });
-        if (queries.length >= MAX_QUERIES_PER_DEFICIT * 2) break;
-      }
-      if (!keywords.length) {
-        // Channel-name-only category: search the channel name itself.
-        for (const name of channelNamesOf(cat)) queries.push({ bucketId, query: name });
+      let terms = keywordsOf(cat);
+      // Channel-name-only category: search the channel name itself.
+      if (!terms.length) terms = channelNamesOf(cat);
+      for (const query of terms) {
+        if (queries.length >= MAX_TOTAL_QUERIES) break;
+        queries.push({ bucketId, query });
       }
     }
-    return queries.slice(0, MAX_QUERIES_PER_DEFICIT * 2);
+    return queries;
   }
 
   function searchUrl(query) {

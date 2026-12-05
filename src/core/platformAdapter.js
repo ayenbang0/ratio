@@ -26,7 +26,7 @@
    * @property {function(Element, string[]): void} reorderCards
    * @property {function(Element): ({notInterested:boolean,dontRecommendChannel:boolean,removeFromHistory:boolean}|null)} [getFeedbackCapabilities]
    * @property {function(Element, string): Promise<{ok:boolean,reason:string}>} [dismissCard]
-   * @property {function(Object): Element|null} [createCard]
+   * @property {function(Object, string, Element): Element|null} [createCard] (candidate, surface, containerEl)
    */
 
   function register(id, adapterObj) {
