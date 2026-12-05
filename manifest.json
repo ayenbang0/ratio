@@ -24,6 +24,13 @@
         "src/core/targetedSupply.js",
         "src/core/supply.js",
         "src/platforms/youtube/adapter.js",
+        "src/content/state.js",
+        "src/content/dom.js",
+        "src/content/blockOverlay.js",
+        "src/content/historySweep.js",
+        "src/content/feed.js",
+        "src/content/observe.js",
+        "src/content/session.js",
         "src/content-entry.js"
       ]
     }

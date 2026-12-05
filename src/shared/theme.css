@@ -164,9 +164,6 @@
   --ease-icon: cubic-bezier(0.2, 0, 0, 1);
   --press-scale: 0.96;
   --stagger-step: 60ms; /* per-row delay for infrequent staged list entrances — short enough that a 6-row list finishes settling in well under half a second */
-
-  --transition-fast: var(--duration-fast) ease;
-  --transition-base: var(--duration-base) var(--ease-calm);
 }
 
 /* Respect the OS-level "reduce motion" setting globally — every
@@ -256,7 +253,7 @@ h1, h2, h3 { line-height: 1.3; font-weight: 600; margin: 0; }
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition-property: background-color, border-color, transform, box-shadow;
-  transition-duration: var(--transition-fast);
+  transition-duration: var(--duration-fast);
   transition-timing-function: ease;
   white-space: nowrap;
 }
@@ -268,9 +265,6 @@ h1, h2, h3 { line-height: 1.3; font-weight: 600; margin: 0; }
 
 .btn-danger { background: var(--color-danger); color: var(--color-text-on-danger); }
 .btn-danger:hover:not(:disabled) { background: var(--color-danger-hover); }
-
-.btn-secondary { background: var(--color-neutral); color: #fff; }
-.btn-secondary:hover:not(:disabled) { background: var(--color-neutral-hover); }
 
 /* Outline button: the border here is intentional and structural (it IS
    the visual language of "outline style"), not a fake-depth border, so
@@ -336,7 +330,7 @@ h1, h2, h3 { line-height: 1.3; font-weight: 600; margin: 0; }
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   transition-property: border-color, box-shadow;
-  transition-duration: var(--transition-fast);
+  transition-duration: var(--duration-fast);
   transition-timing-function: ease;
 }
 .input:hover { border-color: var(--color-border-strong); }
@@ -392,7 +386,7 @@ input[type="color"] {
   pointer-events: none;
   transform: translateY(4px);
   transition-property: opacity, transform, visibility;
-  transition-duration: var(--transition-base);
+  transition-duration: var(--duration-base);
   transition-timing-function: var(--ease-icon);
 }
 .banner.visible {
@@ -438,7 +432,7 @@ input[type="color"] {
   to { opacity: 1; transform: translateY(0); }
 }
 .stagger-enter {
-  animation: stagger-enter var(--transition-base) var(--ease-icon) both;
+  animation: stagger-enter var(--duration-base) var(--ease-icon) both;
 }
 
 /* ---------------------------------------------------------------------
@@ -457,7 +451,7 @@ input[type="color"] {
   border-radius: 50%;
   touch-action: none; /* prevents the browser from scrolling the page while dragging a dial on a touchscreen */
   transition-property: transform;
-  transition-duration: var(--transition-fast);
+  transition-duration: var(--duration-fast);
   transition-timing-function: ease;
 }
 .dial:active { transform: scale(var(--press-scale)); }
@@ -597,27 +591,6 @@ input[type="color"] {
   transition-property: max-height, opacity, margin, padding, border-width;
   transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-calm);
-}
-
-/* --- Icon cross-fade: swaps one icon for another in the exact same
-   spot (e.g. a checkbox's checked-state icon) by keeping both in the DOM
-   and cross-fading opacity/scale, per better-ui_SKILL.md's "one SVG,
-   recolored/animated per state, never separate visibility toggling"
-   guidance. `.icon-swap` is the positioning wrapper; each child icon
-   toggles `.icon-swap-active`. */
-.icon-swap { position: relative; display: inline-flex; width: 18px; height: 18px; }
-.icon-swap .icon {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: scale(0.7);
-  transition-property: opacity, transform;
-  transition-duration: var(--duration-fast);
-  transition-timing-function: var(--ease-icon);
-}
-.icon-swap .icon.icon-swap-active {
-  opacity: 1;
-  transform: scale(1);
 }
 
 /* --- Custom toggle switch: replaces a plain checkbox for the popup's

@@ -203,3 +203,24 @@ test('compose: reports a deficit even when multiple buckets exhaust on the exact
   assert.ok(result.supplyStatus[catA.id] > 0);
   assert.ok(result.supplyStatus[catB.id] > 0);
 });
+
+// If this fails: a NaN/undefined slot count (e.g. a container query that
+// raced a re-render) throws or hangs the feed instead of composing nothing.
+test('compose: non-finite slot count emits nothing and does not throw', () => {
+  const { profile } = buildProfile();
+  const pool = buildPool(buildCandidates().slice(0, 10), profile);
+  for (const bad of [NaN, undefined, -3]) {
+    const r = core.composer.compose(pool, profile, bad);
+    assert.deepStrictEqual(r.orderedVideoIds, []);
+    assert.deepStrictEqual(r.supplyStatus, {});
+  }
+});
+
+// If this fails: fractional slot counts over-fill by a card (layout shift)
+// instead of flooring to whole slots.
+test('compose: fractional slot count floors to whole slots', () => {
+  const { profile } = buildProfile();
+  const pool = buildPool(buildCandidates(), profile);
+  const r = core.composer.compose(pool, profile, 2.9);
+  assert.equal(r.orderedVideoIds.length, 2);
+});

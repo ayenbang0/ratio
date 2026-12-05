@@ -6,237 +6,7 @@
 <!-- Shared design tokens/components (colors, spacing, .btn/.field/.banner/.input
      etc.) used by both this page and the popup — see src/shared/theme.css. -->
 <link rel="stylesheet" href="../shared/theme.css">
-<style>
-  /* Page-specific layout only. Anything that's a reusable color/spacing/
-     component value lives in theme.css instead — this block only contains
-     rules unique to the options page's structure. */
-  * { box-sizing: border-box; }
-  /* Smooth-scrolls the quick-nav's #section-* anchor jumps instead of an
-     instant snap. theme.css's global prefers-reduced-motion override
-     already forces `scroll-behavior: auto !important` back for users who
-     asked for less motion, so this needs no separate opt-out here. */
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    color: var(--color-text);
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 0 var(--space-5) var(--space-5);
-    background: var(--color-bg);
-  }
-  h2 { font-size: var(--font-size-lg); margin: 0 0 var(--space-3) 0; }
-  /* Inside a .collapse-toggle header button, the h2 sits beside (not
-     above) the chevron icon — its usual bottom margin would misalign it
-     vertically against align-items:center, so it's zeroed here, and the
-     button itself gets a consistent comfortable tap area/padding instead
-     (min-height matches every other interactive element in this UI). */
-  .collapse-toggle {
-    min-height: var(--tap-min);
-    padding: var(--space-1) 0;
-    margin-bottom: var(--space-3);
-  }
-  .collapse-toggle h2 { margin: 0; }
-  /* Sections use a soft shadow for elevation instead of a border faking
-     depth against the page background (see better-ui_SKILL.md, "shadows
-     for elevation, borders for structure") — the border here would have
-     served no structural purpose, it only ever separated the card from
-     var(--color-bg) behind it. */
-  section {
-    background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    margin-bottom: var(--space-4);
-    scroll-margin-top: 96px; /* keeps a jumped-to section clear of the sticky header */
-  }
-
-  /* Sticky bar pinned to the top of the viewport so the page title and the
-     Save button stay reachable no matter how far the user has scrolled down
-     this long settings document. */
-  .top-bar {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    background: var(--color-bg);
-    border-bottom: 1px solid var(--color-border);
-    padding: var(--space-4) 0;
-    margin: 0 calc(-1 * var(--space-5)) 0;
-    padding-left: var(--space-5);
-    padding-right: var(--space-5);
-  }
-  .top-bar h1 {
-    font-size: var(--font-size-xl);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  /* Brand mark rendered in the sage primary color — matches the same
-     treatment as the popup's header icon for visual consistency between
-     the two pages. */
-  .top-bar h1 .icon { color: var(--color-primary); }
-
-  /* Lightweight horizontal quick-nav directly under the sticky bar, letting
-     users jump straight to a section instead of scrolling through all of
-     Profiles/Categories/Block List. */
-  .quick-nav {
-    display: flex;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-    padding: var(--space-3) 0;
-    margin-bottom: var(--space-2);
-    font-size: var(--font-size-sm);
-  }
-  .quick-nav a {
-    color: var(--color-text-secondary);
-    text-decoration: none;
-    font-weight: 600;
-    padding: var(--space-1) 0;
-  }
-  .quick-nav a:hover { color: var(--color-primary); }
-
-  .row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
-
-  /* Each category is its own draggable card containing a name/color/weight
-     header row plus a list of keyword/channel match rules underneath.
-     Radius is strictly smaller than the enclosing section's --radius-lg
-     (concentric nesting — see better-ui_SKILL.md) so the two never read
-     as visually identical/flat against each other. */
-  .category-row {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-3);
-    margin-bottom: var(--space-3);
-    background: var(--color-surface-alt);
-    transition-property: opacity, transform, box-shadow;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-calm);
-  }
-  /* Applied to the row currently being dragged: dims it and gives it a
-     tactile "picked up" lift (slight scale + shadow) instead of a flat,
-     static dim, so the drag reads as physically grabbing a card rather
-     than just a passive opacity change. */
-  .category-row.dragging {
-    opacity: 0.5;
-    transform: scale(1.02);
-    box-shadow: var(--shadow-lg);
-  }
-  /* Only the small grip icon invites dragging now (see the
-     .category-drag-handle comment in options.js for why) — the row
-     itself uses the normal cursor everywhere else, including over its
-     text inputs, so a click-drag inside them reads as text selection. */
-  .category-drag-handle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--tap-min);
-    height: var(--tap-min);
-    cursor: grab;
-    color: var(--color-text-secondary);
-    flex-shrink: 0;
-  }
-  .category-drag-handle:active { cursor: grabbing; }
-  .category-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
-  .category-head input[type="text"] { flex: 1; }
-
-  /* The rotary dial widget (src/shared/dial.js) mounts here — this class
-     just centers it within whatever row/flex layout it's dropped into.
-     Structural sizing lives in theme.css's own .dial rule. */
-  .dial-mount { display: flex; align-items: center; justify-content: center; }
-
-  /* Padding-consistency pass: every distinct content row/card in this UI
-     uses the --space-* scale, including this one (previously had margin
-     but no padding of its own). White surface + a small radius makes
-     each rule read as its own nested card sitting one shade lighter than
-     the --color-surface-alt category card it lives inside — the same
-     "smaller radius nested in larger" relationship the section/category
-     pairing already uses. */
-  .rule-row {
-    display: flex;
-    gap: var(--space-2);
-    margin: var(--space-1) 0;
-    align-items: center;
-    padding: var(--space-2);
-    background: var(--color-surface);
-    border-radius: var(--radius-xs);
-  }
-  .rule-row .dropdown { width: 150px; flex-shrink: 0; }
-  .rule-row input[type="text"] { flex: 1; }
-
-  /* One collapsible card representing a whole batch of keyword rules
-     added together by "Add Keywords from Video" (see
-     createVideoTagFetcher/renderRuleGroup in options.js), instead of one
-     .rule-row per keyword. Same white-surface/--radius-xs treatment as a
-     plain .rule-row (they're siblings inside the same rules list), so a
-     collapsed group reads as "one more rule-shaped thing in the list"
-     rather than a visually heavier container. `overflow: hidden` clips
-     the collapsible body's corners to match while collapsed. */
-  .rule-group {
-    margin: var(--space-1) 0;
-    background: var(--color-surface);
-    border-radius: var(--radius-xs);
-    overflow: hidden;
-  }
-  .rule-group-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
-  }
-  .rule-group-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Rules inside an expanded group sit one shade darker than the card's
-     own white background — the same "nested content reads as a distinct
-     layer" idea as .rule-row inside .category-row, just one step
-     shallower since the group card itself is already the smallest
-     surface in the hierarchy. */
-  .rule-group .collapsible-body { padding: 0 var(--space-2) var(--space-2); }
-  .rule-group .rule-row { background: var(--color-surface-alt); }
-
-  /* "Add Keywords from Video" control — a link input, a button, and a
-     terse one-line status ("Added 4 keywords.", or an error) that appears
-     only after a fetch attempt. */
-  .video-fetch {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-  }
-  .video-fetch input[type="text"] { flex: 1; min-width: 160px; }
-  .video-fetch-status {
-    flex-basis: 100%;
-    margin: 0;
-    min-height: 1em;
-  }
-
-  /* Dashed border marks the "Other" row as a catch-all bucket rather than a
-     real editable category — this border IS structural (it's the visual
-     language distinguishing "catch-all" from a real category), so it's
-     kept per better-ui's "borders for structure" carve-out rather than
-     converted to a shadow. */
-  .other-row {
-    border: 1px dashed var(--color-border-strong);
-    border-radius: var(--radius-md);
-    padding: var(--space-3);
-    margin-bottom: var(--space-3);
-    background: var(--color-surface-alt);
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-  }
-  .other-row .other-row-text { flex: 1; }
-  .other-row strong { display: block; margin-bottom: var(--space-1); }
-
-  .toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); }
-  .list-empty { color: var(--color-text-secondary); font-size: var(--font-size-xs); font-style: italic; }
-</style>
+<link rel="stylesheet" href="options.css">
 </head>
 <body>
   <!-- This is the full Ratio settings page. It is opened either from
@@ -404,7 +174,6 @@
       <label class="checkbox-row"><input type="checkbox" id="trainEnabled" /> Tell YouTube with “Not interested”</label>
       <label class="checkbox-row"><input type="checkbox" id="trainDontRecommend" /> Also use “Don’t recommend channel” for blocked videos</label>
       <label class="checkbox-row"><input type="checkbox" id="trainRemoveHistory" /> Queue blocked videos for history removal</label>
-      <label class="checkbox-row"><input type="checkbox" id="autoReloadOpt" /> Auto-reload pages to fetch more matching videos</label>
       <label class="checkbox-row"><input type="checkbox" id="autoCloseOpt" /> Auto-close blocked watch pages (otherwise show a Close button)</label>
       <div class="toolbar" style="margin-top:12px;">
         <button id="viewAuditBtn" class="btn btn-outline">View training log</button>
@@ -425,6 +194,15 @@
        separate global namespace instead of living under that one. -->
   <script src="../shared/dial.js"></script>
   <script src="../shared/dropdown.js"></script>
+  <script src="optionsWeights.js"></script>
+  <script src="optionsState.js"></script>
+  <script src="optionsDom.js"></script>
+  <script src="optionsAnim.js"></script>
+  <script src="optionsRules.js"></script>
+  <script src="optionsVideoFetch.js"></script>
+  <script src="optionsCategories.js"></script>
+  <script src="optionsSettings.js"></script>
+  <script src="optionsProfiles.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

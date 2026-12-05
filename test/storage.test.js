@@ -105,3 +105,84 @@ test('storageSet: rejects with QuotaExceededError and writes nothing when the es
   const got2 = await storage2.storageGet('x');
   assert.strictEqual(got2, null);
 });
+
+// If this fails: storageRemove trusts a corrupt chunk count and tries to
+// build/remove billions of keys (hang/OOM on profile delete after a torn
+// write); it must do bounded work and just clear the count key.
+test('storageRemove: corrupt oversized chunk count removes only the count key without hanging', async () => {
+  const backend = makeFakeBackend(0);
+  backend._map.set('x:count', 1000000000);
+  backend._map.set('x:0', 'junk');
+  const storage = core.storage.createStorage(backend);
+  await storage.storageRemove('x');
+  assert.equal(backend._map.has('x:count'), false);
+});
+
+// If this fails: shrinking a stored value leaves orphan chunks behind,
+// permanently wasting sync quota until the bucket falsely reports full.
+test('storageSet: shrinking a value garbage-collects orphan chunks', async () => {
+  const backend = makeFakeBackend(0);
+  const storage = core.storage.createStorage(backend);
+  await storage.storageSet('k', { v: 'x'.repeat(30000) });
+  assert.ok([...backend._map.keys()].some((k) => k === 'k:2'));
+  await storage.storageSet('k', { v: 'y' });
+  assert.deepStrictEqual(await storage.storageGet('k'), { v: 'y' });
+  assert.ok([...backend._map.keys()].every((k) => k === 'k:0' || k === 'k:count'));
+});
+
+// If this fails: transient write throttles get misreported as "storage
+// full", so the UI shows a quota banner instead of retrying.
+test('storageSet: non-quota backend errors propagate as-is, not as QuotaExceededError', async () => {
+  const backend = makeFakeBackend(0);
+  backend.set = async () => { throw new Error('MAX_WRITE_OPERATIONS throttled'); };
+  const storage = core.storage.createStorage(backend);
+  await assert.rejects(() => storage.storageSet('k', { a: 1 }), /throttled/);
+});
+
+// Builds a stub global.chrome whose sync area is a plain object, so the
+// profile-index helpers (which talk to chrome.storage directly) run under
+// Node. Restores globals via the returned function.
+function stubChromeSync() {
+  const mem = {};
+  const prev = globalThis.chrome;
+  globalThis.chrome = {
+    runtime: {},
+    storage: {
+      sync: {
+        get: (keys, cb) => {
+          const out = {};
+          for (const k of Array.isArray(keys) ? keys : [keys]) if (k in mem) out[k] = mem[k];
+          cb(out);
+        },
+        set: (obj, cb) => { Object.assign(mem, obj); cb(); },
+        remove: (keys, cb) => {
+          for (const k of Array.isArray(keys) ? keys : [keys]) delete mem[k];
+          cb();
+        },
+      },
+    },
+  };
+  return () => {
+    if (prev === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prev;
+  };
+}
+
+// If this fails: the popup's profile picker loses entries (save reads a
+// stale direct copy while the live index overflowed to chunked storage).
+test('profile index: save/list/remove round-trips entries and renames in place', async () => {
+  const restore = stubChromeSync();
+  try {
+    await core.storage.saveProfileIndexEntry('id1', 'One');
+    await core.storage.saveProfileIndexEntry('id2', 'Two');
+    await core.storage.saveProfileIndexEntry('id1', 'One Renamed');
+    assert.deepStrictEqual(await core.storage.listProfileIds(), [
+      { id: 'id1', name: 'One Renamed' },
+      { id: 'id2', name: 'Two' },
+    ]);
+    await core.storage.removeProfileIndexEntry('id2');
+    assert.deepStrictEqual(await core.storage.listProfileIds(), [{ id: 'id1', name: 'One Renamed' }]);
+  } finally {
+    restore();
+  }
+});

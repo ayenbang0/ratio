@@ -27,3 +27,14 @@ test('stale pool entries take no slots: a refreshed feed is fully shown, not hid
   assert.equal(filtered.orderedVideoIds.length, 20);
   assert.ok(filtered.orderedVideoIds.every((id) => live.has(id)));
 });
+
+// If this fails: clearing one surface wipes another surface's memory, or
+// leaves stale candidates that a later visit re-composes over.
+test('pool clearSurface: drops only the named surface', () => {
+  const p = pool.createPool();
+  p.addCandidates('home', [{ videoId: 'a' }, { videoId: 'b' }]);
+  p.addCandidates('search', [{ videoId: 'c' }]);
+  p.clearSurface('home');
+  assert.deepStrictEqual(p.getPool('home'), []);
+  assert.deepStrictEqual(p.getPool('search').map((c) => c.videoId), ['c']);
+});

@@ -192,3 +192,37 @@ test('classify: falls through to other bucket when nothing matches', () => {
   const result = core.ruleEngine.classify(candidate, profile);
   assert.deepEqual(result, { bucket: 'other' });
 });
+
+// If this fails: unbalanced page JSON (YouTube markup change) makes the
+// extractor return a half-string that JSON.parse chokes on downstream.
+test('extractBalancedJson: returns null when braces never balance', () => {
+  assert.equal(core.ruleEngine.extractBalancedJson('{"a": {"b": 1}', 0), null);
+  assert.equal(core.ruleEngine.extractBalancedJson(null, 0), null);
+});
+
+// If this fails: braces inside a video title/description truncate the
+// extracted player response, breaking watch-page block enforcement.
+test('extractBalancedJson: braces inside quoted strings do not end the object', () => {
+  const text = 'x = {"title": "a } tricky { title", "n": 1} trailing';
+  assert.equal(
+    core.ruleEngine.extractBalancedJson(text, 4),
+    '{"title": "a } tricky { title", "n": 1}'
+  );
+});
+
+// If this fails: a profile with no categories crashes classification
+// instead of routing everything to "other".
+test('classify: profile with no categories falls through to other', () => {
+  const c = makeCandidate({ title: 'something unconfigured' });
+  const profile = core.model.createDefaultProfile();
+  assert.deepStrictEqual(core.ruleEngine.classify(c, profile), { bucket: 'other' });
+});
+
+// If this fails: unknown rule types (or missing args) throw or match
+// everything instead of safely matching nothing.
+test('matchesRule: unknown rule type and missing args match nothing', () => {
+  const c = makeCandidate({ title: 'hello' });
+  assert.equal(core.ruleEngine.matchesRule(c, { type: 'regex', value: 'hello' }), false);
+  assert.equal(core.ruleEngine.matchesRule(c, null), false);
+  assert.equal(core.ruleEngine.matchesRule(null, { type: 'keyword', value: 'hello' }), false);
+});

@@ -55,3 +55,17 @@ test('matchesRule: empty or whitespace rule value matches nothing', () => {
   assert.equal(core.ruleEngine.matchesRule(c, { type: 'keyword', value: '   ' }), false);
   assert.equal(core.ruleEngine.matchesRule(c, { type: 'channelName', value: ' ' }), false);
 });
+
+// If this fails: a corrupt NaN category weight hangs or skews the lottery
+// instead of being treated as "dialed off".
+test('compose: NaN category weight is excluded, other bucket still served', () => {
+  require('../src/core/composer.js');
+  const { composer } = globalThis.__Ratio.core;
+  const pool = [
+    { candidate: { videoId: 'g1' }, bucket: 'category', categoryId: 'g' },
+    { candidate: { videoId: 'o1' }, bucket: 'other' },
+  ];
+  const profile = { categories: [{ id: 'g', weight: NaN }], otherWeight: 100 };
+  const r = composer.compose(pool, profile, 5);
+  assert.deepStrictEqual(r.orderedVideoIds, ['o1']);
+});
