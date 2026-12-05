@@ -160,7 +160,7 @@ function homeFixture() {
   for (let i = 1; i <= 4; i++) cards.push(homeCard(`vid-c${i}`, `e2e-cook recipe ${i} dinner`, 'Cook Channel'));
   for (let i = 1; i <= 12; i++) cards.push(homeCard(`vid-t${i}`, `e2e-tech javascript tutorial ${i}`, 'Tech Channel'));
   return `<html><head><title>YouTube</title><style>ytd-rich-item-renderer{display:inline-block;box-sizing:border-box;width:300px;margin:0 8px 24px 8px;vertical-align:top}</style></head><body>` +
-    `<ytd-rich-grid-renderer><div id="contents">${cards.join('')}</div></ytd-rich-grid-renderer></body></html>`;
+    `<ytd-rich-grid-renderer><div id="contents">${cards.join('')}<ytd-continuation-item-renderer></ytd-continuation-item-renderer></div></ytd-rich-grid-renderer></body></html>`;
 }
 
 function searchFixture() {

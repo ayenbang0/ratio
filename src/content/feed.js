@@ -78,7 +78,7 @@
     const state = content.state;
     const targetedSupply = cores().targetedSupply || null;
     if (state.fillInFlight) return false;
-    if (!targetedSupply || !state.adapter.createCard) return false;
+    if (!targetedSupply || !state.adapter.createCard || !state.adapter.insertCard) return false;
     state.fillInFlight = true;
     state.composing = true;
     try {
@@ -124,7 +124,7 @@
       for (const cand of toInject) {
         try {
           const node = state.adapter.createCard(cand, state.surface, containerEl);
-          if (node) containerEl.appendChild(node);
+          if (node) state.adapter.insertCard(containerEl, node);
         } catch (e) {
           console.warn('[Ratio] targeted fill failed', e); // One bad card must not block the rest.
         }

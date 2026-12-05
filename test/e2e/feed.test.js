@@ -168,6 +168,16 @@ test('deficit is filled by injected cards without ever reloading the page', asyn
     });
     assert.ok(Math.abs(widths.native - widths.synth) <= 2, 'injected width ' + widths.synth + ' vs native ' + widths.native);
     assert.equal(widths.border, 'none');
+    // If this fails: injected cards land after the continuation sentinel
+    // (appendChild) or reorderCards pushes them back past it.
+    const placed = await page.evaluate(() => {
+      const cont = document.querySelector('ytd-continuation-item-renderer');
+      const synths = Array.from(document.querySelectorAll('[data-ratio-synthetic]'));
+      return { count: synths.length, allBefore: synths.every((s) => !!(s.compareDocumentPosition(cont) & Node.DOCUMENT_POSITION_FOLLOWING)), contLast: cont.parentElement.lastElementChild === cont };
+    });
+    assert.ok(placed.count > 0);
+    assert.equal(placed.allBefore, true, 'synthetic card after continuation item');
+    assert.equal(placed.contLast, true, 'continuation item is not last in container');
     // Outlast the scroll pipeline (5 passes) and any reload backoff.
     await new Promise((r) => setTimeout(r, 4000));
     const marker = await page.evaluate(() => window.__ratioNoReloadMarker === true);

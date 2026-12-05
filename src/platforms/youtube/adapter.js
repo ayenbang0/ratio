@@ -239,22 +239,37 @@
     cardEl.style.display = '';
   }
 
+  // Moves el to the end of its parent, but before YouTube's trailing
+  // ytd-continuation-item-renderer (the infinite-scroll sentinel): cards
+  // placed after it are skipped by the loader and render in the wrong spot.
+  function placeAtEnd(parent, el) {
+    const continuation = qs(parent, ':scope > ytd-continuation-item-renderer');
+    if (continuation && continuation !== el) parent.insertBefore(el, continuation);
+    else parent.appendChild(el);
+  }
+
+  // Appends an injected card to a surface container, before the
+  // continuation sentinel when there is one.
+  function insertCard(containerEl, node) {
+    if (!containerEl || !node) return;
+    placeAtEnd(containerEl, node);
+  }
+
   function reorderCards(containerEl, orderedVideoIds) {
     if (!containerEl || typeof containerEl.querySelectorAll !== 'function') return;
     if (!Array.isArray(orderedVideoIds) || orderedVideoIds.length === 0) return;
     const byVideoId = new Map();
-    for (const card of qsa(containerEl, REORDER_SELECTOR)) {
+    for (const card of qsa(containerEl, `${REORDER_SELECTOR}, [data-ratio-synthetic]`)) {
       // Never pull Shorts shelf items out of their shelf: moving a
       // ytd-reel-item-renderer to the container root destroys shelf layout.
       if (typeof card.matches === 'function' && safeMatches(card, 'ytd-reel-item-renderer')) continue;
+      // Synthetic cards follow the composed order like native ones.
       const candidate = extractCandidate(card);
-      if (candidate && !candidate.synthetic && !byVideoId.has(candidate.videoId)) {
-        byVideoId.set(candidate.videoId, card);
-      }
+      if (candidate && !byVideoId.has(candidate.videoId)) byVideoId.set(candidate.videoId, card);
     }
     for (const videoId of orderedVideoIds) {
       const el = byVideoId.get(videoId);
-      if (el && el.parentElement) el.parentElement.appendChild(el);
+      if (el && el.parentElement) placeAtEnd(el.parentElement, el);
     }
   }
 
@@ -539,5 +554,6 @@
     getFeedbackCapabilities,
     dismissCard,
     createCard,
+    insertCard,
   });
 })(globalThis);

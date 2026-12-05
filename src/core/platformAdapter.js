@@ -27,6 +27,7 @@
    * @property {function(Element): ({notInterested:boolean,dontRecommendChannel:boolean,removeFromHistory:boolean}|null)} [getFeedbackCapabilities]
    * @property {function(Element, string): Promise<{ok:boolean,reason:string}>} [dismissCard]
    * @property {function(Object, string, Element): Element|null} [createCard] (candidate, surface, containerEl)
+   * @property {function(Element, Element): void} [insertCard] (containerEl, node) places an injected card before any continuation sentinel
    */
 
   function register(id, adapterObj) {
