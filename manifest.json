@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Ratio",
+  "version": "1.0.0",
+  "description": "Take control of your YouTube recommendations: define topic categories, set ratio dials, and instantly reshape your feed.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.youtube.com/*", "https://youtube.com/*", "https://m.youtube.com/*", "https://youtu.be/*"],
+  "background": { "service_worker": "src/background/service-worker.js" },
+  "action": { "default_popup": "src/popup/popup.html", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
+  "options_page": "src/options/options.html",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*", "https://m.youtube.com/*"],
+      "run_at": "document_idle",
+      "js": [
+        "src/core/model.js",
+        "src/core/storage.js",
+        "src/core/ruleEngine.js",
+        "src/core/composer.js",
+        "src/core/pool.js",
+        "src/core/platformAdapter.js",
+        "src/core/feedback.js",
+        "src/core/targetedSupply.js",
+        "src/core/supply.js",
+        "src/platforms/youtube/adapter.js",
+        "src/content-entry.js"
+      ]
+    }
+  ]
+}

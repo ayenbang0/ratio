@@ -1,0 +1,802 @@
+/*
+ * Ratio — shared design tokens & components (v2).
+ *
+ * WHY THIS FILE EXISTS: see the original header below the token block for
+ * the popup/options-sharing rationale. This version migrates every color
+ * to OKLCH (see better-colors_SKILL.md at the project root) and adds the
+ * shadow/radius/motion tokens used by the better-ui polish pass
+ * (better-ui_SKILL.md): shadows for elevation instead of borders-as-fake-
+ * depth, a concentric border-radius scale, an exact 0.96 press scale, and
+ * named easing curves instead of ad-hoc transition timing.
+ */
+
+/* ---------------------------------------------------------------------
+ * 1. DESIGN TOKENS — OKLCH color space
+ * Brand palette: black, white, and sage green as the three base colors,
+ * with gold reserved as a sparing ACCENT (focus rings, the "Other"
+ * catch-all dial, small emphasis touches) rather than another button
+ * fill — per better-colors_SKILL.md's "fill only the single primary
+ * action; secondaries stay neutral," piling gold onto multiple buttons
+ * would dilute it from "accent" into just another competing color.
+ * OKLCH's L (lightness, 0-1) is perceptually uniform, so equal-L colors
+ * read as equally "bright" regardless of hue, unlike HSL. Every pairing
+ * below was chosen so a WHITE foreground on it clears 4.5:1 WCAG AA
+ * text contrast (background L kept at/below ~0.45 for those), and the
+ * gold focus ring clears the lighter 3:1 AA requirement for non-text UI
+ * component boundaries (WCAG 2.2 SC 1.4.11) against a white page.
+ * ------------------------------------------------------------------- */
+:root {
+  /* Neutral surfaces & text: TRUE gray, chroma 0 — the "black" and
+     "white" of the palette carry no hue at all, so sage and gold are the
+     only colors that ever introduce a tint anywhere in the UI. */
+  --color-bg: oklch(0.98 0 0);              /* page background — soft off-white, not stark white */
+  --color-surface: oklch(1 0 0);            /* card/section background — pure white */
+  --color-surface-alt: oklch(0.95 0 0);     /* recessed background: "Other" row, hover states */
+  --color-border: oklch(0.88 0 0);          /* structural border: inputs, dividers */
+  --color-border-strong: oklch(0.72 0 0);   /* stronger structural border: drag handles, focus-adjacent */
+
+  /* Text. --color-text sits near-black (true 0 0 0 reads a little harsh
+     for body text at this size) at ~15:1 contrast on white.
+     --color-text-secondary at L 0.46 clears AA (~4.7:1) for normal-size
+     text while still reading as clearly secondary/muted. */
+  --color-text: oklch(0.15 0 0);
+  --color-text-secondary: oklch(0.46 0 0);
+  --color-text-on-primary: oklch(1 0 0);
+  --color-text-on-danger: oklch(1 0 0);
+
+  /* Brand / primary action: sage green. Real "sage" is a muted, dusty
+     green (low chroma, not a vivid grass green) — kept deep enough here
+     (L 0.42) that white button text still clears 4.5:1, while the low
+     chroma (0.06) preserves the muted "sage" character rather than
+     tipping into a bright/saturated green. Hue 145 is a true green (not
+     yet drifting toward teal/blue). */
+  --color-primary: oklch(0.42 0.06 145);
+  --color-primary-hover: oklch(0.35 0.065 145);
+  --color-primary-soft: oklch(0.93 0.02 145); /* pale, true-sage tint for subtle highlight backgrounds */
+
+  /* Destructive action (delete/remove/block) stays a clear, conventional
+     red — this is a safety-critical semantic color independent of the
+     brand palette, so it's deliberately NOT reinterpreted as sage/gold;
+     users must never have to second-guess what "red" means here. */
+  --color-danger: oklch(0.48 0.17 29);
+  --color-danger-hover: oklch(0.41 0.17 29);
+  --color-danger-soft: oklch(0.94 0.03 29);
+
+  /* Neutral "secondary" action color is now literally near-black/charcoal
+     (matching the palette's "black" base) instead of a blue-tinted gray —
+     low enough chroma (0) that it never competes with sage or gold for
+     attention (better-colors: "fill only the single primary action;
+     secondaries stay neutral"). */
+  --color-neutral: oklch(0.22 0 0);
+  --color-neutral-hover: oklch(0.12 0 0);
+
+  /* Status banners. Success deliberately reuses the SAME hue as the sage
+     primary (145) at banner-appropriate lightness/chroma — "sage green"
+     and "success" are a natural semantic fit, so this isn't a second
+     unrelated green, it's the same brand hue doing double duty on
+     purpose. Error keeps the same red family as --color-danger. */
+  --color-success-bg: oklch(0.93 0.035 145);
+  --color-success-fg: oklch(0.32 0.07 145);
+  --color-success-border: oklch(0.7 0.06 145);
+  --color-error-bg: oklch(0.94 0.03 29);
+  --color-error-fg: oklch(0.4 0.15 29);
+  --color-error-border: oklch(0.72 0.13 29);
+
+  /* Gold accent. This is the ONE place gold is the default everywhere-
+     applied color (the global focus ring — see :focus-visible below),
+     plus it's offered as `--color-accent` for the few deliberate,
+     sparing highlight spots (the "Other" catch-all dial in options.js,
+     so it visually reads as distinct from a user's own sage/custom-
+     colored categories). L 0.62 keeps it legible as a ring/accent (clears
+     the 3:1 non-text-UI contrast minimum against white) without being so
+     dark it stops reading as "gold" rather than "brown". */
+  --color-accent: oklch(0.62 0.13 83);
+  --color-accent-soft: oklch(0.93 0.05 83);
+
+  /* Focus ring uses the gold accent — a deliberate, sparing "this is
+     gold" moment on every focusable element, distinct from the sage
+     brand/primary-action color. Never removed. */
+  --color-focus-ring: oklch(0.62 0.13 83);
+
+  /* Spacing scale: consistent 4px multiples. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Concentric radius scale. Each step is derived so a smaller element
+     nested inside a larger one with the scale's matching padding shares
+     a common center: outerRadius = innerRadius + padding.
+       --radius-sm (8px)  = buttons, inputs, the dial's own hit target
+       --radius-md (14px) = a rule-row containing --radius-sm elements
+                             with ~6px padding (8 + 6 = 14)
+       --radius-lg (20px) = a card/section containing --radius-sm
+                             elements with --space-3 (12px) padding
+                             (8 + 12 = 20) */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+
+  /* Shadow elevation tokens, used INSTEAD OF borders on cards/sections
+     whose border previously existed only to fake depth against the page
+     background (better-ui: "shadows for elevation, borders for
+     structure"). Layered oklch-alpha shadows read as softer than a
+     single hard drop-shadow. */
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.05), 0 1px 1px oklch(0 0 0 / 0.04);
+  --shadow-md: 0 2px 10px oklch(0 0 0 / 0.07), 0 1px 3px oklch(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 28px oklch(0 0 0 / 0.12), 0 3px 8px oklch(0 0 0 / 0.06);
+
+  /* Typography. */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --line-height-base: 1.55;
+
+  /* Minimum interactive target size (see rationale in the accessibility
+     section further down). */
+  --tap-min: 40px;
+
+  /* Motion. Design brief: zen, productivity, control, peace, efficiency —
+     every curve and duration here was picked to feel calm and decisive,
+     never bouncy/playful or slow enough to make the user wait on the UI.
+     Named tokens instead of ad-hoc bezier/ms values repeated per
+     component keep the whole extension moving with one consistent voice.
+     --ease-icon is the EXACT curve better-ui_SKILL.md specifies for icon
+     enter/exit cross-fades. --press-scale is the EXACT value (never
+     smaller — anything below 0.95 "feels exaggerated" per the skill) for
+     the tactile scale-down-on-click every button uses. Every animation
+     in this file uses transform/opacity only (GPU-composited, never
+     triggers layout) except the explicitly-noted max-height collapse
+     used for removing a list row, which is unavoidable since animating
+     "this row's height shrinks to nothing" has no transform-only
+     equivalent — kept short (--duration-fast) to minimize its cost. */
+  --duration-instant: 100ms;
+  --duration-fast: 180ms;
+  --duration-base: 260ms; /* the "view changed" duration — profile switches, popup open */
+  --duration-slow: 380ms; /* toast lifecycle only */
+  --ease-calm: cubic-bezier(0.16, 1, 0.3, 1); /* decisive ease-out: quick start, soft landing, no overshoot — the "peace/control" curve used almost everywhere */
+  --ease-pop: cubic-bezier(0.34, 1.2, 0.64, 1); /* restrained overshoot, reserved for success confirmations only so it stays a meaningful signal, not decoration */
+  --ease-icon: cubic-bezier(0.2, 0, 0, 1);
+  --press-scale: 0.96;
+  --stagger-step: 60ms; /* per-row delay for infrequent staged list entrances — short enough that a 6-row list finishes settling in well under half a second */
+
+  --transition-fast: var(--duration-fast) ease;
+  --transition-base: var(--duration-base) var(--ease-calm);
+}
+
+/* Respect the OS-level "reduce motion" setting globally — every
+   transition/animation in this extension collapses to effectively
+   instant. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------
+ * 2. BASE ELEMENT STYLES
+ * ------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* The `hidden` attribute's built-in browser behavior is `display: none`
+   via the UA stylesheet — but that UA rule has the SAME specificity
+   (one attribute selector) as an author rule like `.spinner { display:
+   inline-block }` or `.popup-loading { display: flex }`, and on a tie,
+   the LATER-origin (author) rule always wins the cascade regardless of
+   which element it's actually describing. That silently broke every
+   `el.hidden = true`/`<div hidden>` in this UI: elements carrying one of
+   those classes stayed visibly displayed (and, for anything with a
+   running CSS animation like `.spinner`, kept animating) no matter what
+   JS set `hidden` to. This single `!important` rule is the standard fix
+   — `hidden` now always wins over any class's own `display`, so a
+   loading spinner is only ever visible while something is genuinely
+   loading. */
+[hidden] { display: none !important; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+}
+
+h1, h2, h3 { line-height: 1.3; font-weight: 600; margin: 0; }
+
+/* Visible focus outline for every focusable element. :focus-visible
+   skips showing the ring on a plain mouse click (matching user
+   expectation) while always showing it for keyboard navigation. This
+   must never be overridden to "outline: none" anywhere in either page. */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ---------------------------------------------------------------------
+ * 3. UTILITY CLASSES
+ * ------------------------------------------------------------------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------------
+ * 4. BUTTONS
+ * One `.btn` base class plus color-intent modifiers, shared by both
+ * pages. Scale-on-press uses the exact --press-scale token (0.96) on the
+ * `transform` property only (never `transition: all`).
+ * ------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition-property: background-color, border-color, transform, box-shadow;
+  transition-duration: var(--transition-fast);
+  transition-timing-function: ease;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(var(--press-scale)); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-primary { background: var(--color-primary); color: var(--color-text-on-primary); }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+
+.btn-danger { background: var(--color-danger); color: var(--color-text-on-danger); }
+.btn-danger:hover:not(:disabled) { background: var(--color-danger-hover); }
+
+.btn-secondary { background: var(--color-neutral); color: #fff; }
+.btn-secondary:hover:not(:disabled) { background: var(--color-neutral-hover); }
+
+/* Outline button: the border here is intentional and structural (it IS
+   the visual language of "outline style"), not a fake-depth border, so
+   better-ui's "borders for structure" carve-out applies. */
+.btn-outline {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+/* Square icon-only button. Always pair with an .sr-only label. */
+.btn-icon {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid transparent;
+}
+.btn-icon:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+}
+.btn-icon.btn-icon-danger:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.btn-block { width: 100%; }
+
+/* ---------------------------------------------------------------------
+ * 5. FORM FIELDS
+ * ------------------------------------------------------------------- */
+.field { margin-bottom: var(--space-4); }
+
+.label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: var(--space-1);
+}
+
+.help-text {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-1);
+}
+
+.input, select.input, textarea.input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--transition-fast);
+  transition-timing-function: ease;
+}
+.input:hover { border-color: var(--color-border-strong); }
+.input:focus-visible { border-color: var(--color-primary); }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+input[type="color"] {
+  width: 40px;
+  height: var(--tap-min);
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  background: var(--color-surface);
+}
+
+/* ---------------------------------------------------------------------
+ * 6. BANNERS (status messages: "Saved", "Storage limit reached")
+ * Uses an opacity/transform enter-exit instead of a hard display:none
+ * jump, so the appearance is an actual animation (fade + small rise)
+ * rather than an instant pop-in — display:none can't be transitioned,
+ * so JS toggles the `.visible` class instead of inline display.
+ * ------------------------------------------------------------------- */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  margin-bottom: var(--space-4);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition-property: opacity, transform, visibility;
+  transition-duration: var(--transition-base);
+  transition-timing-function: var(--ease-icon);
+}
+.banner.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.banner-success { background: var(--color-success-bg); color: var(--color-success-fg); border-color: var(--color-success-border); }
+.banner-error { background: var(--color-error-bg); color: var(--color-error-fg); border-color: var(--color-error-border); }
+.banner svg { flex-shrink: 0; width: 18px; height: 18px; }
+
+/* ---------------------------------------------------------------------
+ * 7. ICONS
+ * Inline SVGs via <use href="#icon-x"> instead of an icon font or
+ * emoji: currentColor theming, no network/permission cost, crisp at any
+ * size. Stroke width 2 matches this UI's semibold (600) label text per
+ * better-ui's "match icon stroke to text weight" (regular-weight
+ * contexts, if any are added later, should use 1.5).
+ * ------------------------------------------------------------------- */
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------------
+ * 8. STAGGERED LIST ENTRANCE
+ * Applied to infrequent, semantically-ordered entrances (the category
+ * list rendering, or a new category being added) — never to
+ * high-frequency interactions like typing or dragging. Each row sets
+ * `style="animation-delay: calc(var(--stagger-step) * <index>)"` inline
+ * and gets this class; a fixed small translateY (not a full-height
+ * slide) keeps it subtle.
+ * ------------------------------------------------------------------- */
+@keyframes stagger-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stagger-enter {
+  animation: stagger-enter var(--transition-base) var(--ease-icon) both;
+}
+
+/* ---------------------------------------------------------------------
+ * 9. ROTARY DIAL CONTROL
+ * Structural styling for the custom rotary knob built in
+ * src/shared/dial.js. The SVG track/progress-arc drawing itself is done
+ * in JS (since it depends on each dial's live numeric value); this is
+ * just the container's layout, cursor, and focus-ring treatment.
+ * ------------------------------------------------------------------- */
+.dial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  touch-action: none; /* prevents the browser from scrolling the page while dragging a dial on a touchscreen */
+  transition-property: transform;
+  transition-duration: var(--transition-fast);
+  transition-timing-function: ease;
+}
+.dial:active { transform: scale(var(--press-scale)); }
+/* A round focus ring instead of the global rounded-rectangle one, since
+   the base :focus-visible rule's small border-radius would look
+   noticeably wrong on a circular control. */
+.dial:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+.dial-svg { display: block; }
+.dial-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums; /* keeps the percentage from jittering in width as digits change (e.g. "9%" -> "10%") */
+  color: var(--color-text);
+  pointer-events: none; /* clicks pass through the label to the SVG/dial beneath it */
+}
+
+/* ---------------------------------------------------------------------
+ * 10. MOTION SYSTEM
+ * Every animated interaction across both pages (popup and options) draws
+ * from this one set of keyframes/classes, so hover/press/focus/enter/
+ * exit/loading/success/error all move with the same calm, decisive
+ * language instead of each component inventing its own timing. Per the
+ * design brief (zen, productivity, control, peace, efficiency): motion
+ * here always CONFIRMS something the user did or something that just
+ * became true — it's never decoration for its own sake, and it's always
+ * fast enough to never make the user wait.
+ * ------------------------------------------------------------------- */
+
+/* --- View transitions: used when a whole "screen" of content changes —
+   the popup's content on open, and the options page's editor panel when
+   a different profile is loaded. A small rise + fade reads as "new
+   content arriving" without a distracting slide across the whole width. */
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-enter {
+  animation: view-enter var(--duration-base) var(--ease-calm) both;
+}
+
+/* --- Pop-in: a restrained (not bouncy) scale+fade entrance reserved for
+   moments that confirm success — a saved checkmark, a just-added row's
+   accent. The slight overshoot in --ease-pop is the one deliberately
+   "alive" moment in this system; everywhere else stays strictly calm. */
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.pop-in {
+  animation: pop-in var(--duration-fast) var(--ease-pop) both;
+}
+
+/* --- Gentle shake: error feedback. Deliberately small amplitude (4px)
+   and few cycles — a "no, that's not right" nudge, not an alarming
+   violent shake, matching the calm/peace part of the brief. Combine with
+   a color/icon cue (never rely on motion alone per better-ui's "motion
+   restraint" principle — the quota banner's color+icon already carries
+   the same meaning independently of this animation). */
+@keyframes gentle-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.shake {
+  animation: gentle-shake var(--duration-base) var(--ease-calm);
+}
+
+/* --- Spinner: a small rotating ring for brief loading moments (profile
+   switches, initial popup/options load). `stroke-dasharray`/`-dashoffset`
+   is not needed — a simple border-ring with one transparent quadrant,
+   rotated via `transform`, is GPU-cheap and needs no SVG. Always paired
+   with visually-hidden "Loading…" text (see .sr-only) since the spin
+   itself conveys nothing to a screen reader. */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+/* --- Toast notifications: floating, corner-anchored confirmations that
+   never push page content around (a full-width inline banner reflows
+   everything beneath it, which fights the "efficiency/peace" goal of
+   never disrupting what the user is doing). `.toast` is positioned
+   fixed in the BOTTOM-right of the viewport — clear of the sticky
+   top bar/quick-nav and out of the way of whatever the user is actively
+   editing further up the page. `.banner`'s existing color/icon/layout
+   rules still apply on top of it unchanged. */
+.toast {
+  position: fixed;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  z-index: 1000;
+  max-width: 360px;
+  box-shadow: var(--shadow-lg);
+  transition-duration: var(--duration-slow);
+}
+
+/* --- List-item exit: applied just before a rule/category row is
+   actually removed from the DOM, so its removal reads as "collapsing
+   away" instead of an abrupt disappearance. This is the one place this
+   file animates a layout property (max-height) rather than only
+   transform/opacity — there is no transform-only way to make surrounding
+   content smoothly slide up to fill a removed row's space, and it's kept
+   short (--duration-fast) specifically because it's the most expensive
+   animation in this system. JS is responsible for adding this class,
+   waiting for `transitionend` (or a short fallback timeout), and only
+   then removing the element from the DOM — see options.js's
+   `animateRemoval` helper. */
+.list-item-exit {
+  overflow: hidden;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-width: 0 !important;
+  transition-property: max-height, opacity, margin, padding, border-width;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-calm);
+}
+
+/* --- Icon cross-fade: swaps one icon for another in the exact same
+   spot (e.g. a checkbox's checked-state icon) by keeping both in the DOM
+   and cross-fading opacity/scale, per better-ui_SKILL.md's "one SVG,
+   recolored/animated per state, never separate visibility toggling"
+   guidance. `.icon-swap` is the positioning wrapper; each child icon
+   toggles `.icon-swap-active`. */
+.icon-swap { position: relative; display: inline-flex; width: 18px; height: 18px; }
+.icon-swap .icon {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.7);
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-icon);
+}
+.icon-swap .icon.icon-swap-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* --- Custom toggle switch: replaces a plain checkbox for the popup's
+   "Pause" control specifically (an on/off state deserves to visibly
+   read as a switch, not a generic checkbox) — the thumb slides with
+   `transform: translateX`, never `left`, so it stays GPU-composited. */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+  /* The checkbox itself stays hit-testable and keyboard-focusable —
+     only its default visual box is hidden (via opacity, never
+     display:none, so it remains in the accessibility tree). */
+}
+.switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border-strong);
+  border-radius: 999px;
+  transition: background-color var(--duration-fast) var(--ease-calm);
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--color-surface);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-fast) var(--ease-calm);
+}
+.switch input:checked ~ .switch-track { background: var(--color-primary); }
+.switch input:checked ~ .switch-thumb { transform: translateX(16px); }
+.switch input:focus-visible ~ .switch-track {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------
+ * 11. CUSTOM DROPDOWN
+ * Structural styling for src/shared/dropdown.js, which replaces native
+ * <select> elements so the popup list can actually be rounded and its
+ * position controlled — a native select's open list is OS/browser-drawn
+ * and neither of those is reliably possible with CSS alone. The trigger
+ * reuses `.input` for its box styling; only the parts unique to a
+ * dropdown (the popup menu itself, its options, the chevron) live here.
+ * ------------------------------------------------------------------- */
+.dropdown {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+.dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+.dropdown-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdown-chevron {
+  transition: transform var(--duration-fast) var(--ease-calm);
+}
+.dropdown-trigger[aria-expanded="true"] .dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+/* The popup list itself. dropdown.js renders this as a `document.body`-
+   level "portal" (see src/shared/dropdown.js's file header for the full
+   rationale — in short: several containers on the options page, like
+   `.collapsible-body`, use `overflow: hidden` for their collapse
+   animation, which would otherwise silently clip an ordinarily-nested
+   dropdown menu). Because it's a portal, positioning is `fixed` with its
+   `top`/`left`/`bottom`/`width` computed and set directly by
+   dropdown.js's positionMenu() in viewport pixel coordinates — nothing
+   here anchors it relative to a parent. The z-index is deliberately
+   higher than every other layered surface in this UI (the sticky
+   `.top-bar` at 10, `.toast` notifications at 1000) so an open dropdown
+   is always the topmost thing on screen, never covered by anything.
+   Rounded via --radius-sm, elevated with a shadow instead of relying
+   only on a border, per the same "shadows for elevation" treatment used
+   elsewhere in this file. */
+.dropdown-menu {
+  position: fixed;
+  z-index: 2000;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top center;
+  animation: dropdown-open var(--duration-fast) var(--ease-calm) both;
+}
+@keyframes dropdown-open {
+  from { opacity: 0; transform: scaleY(0.96); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+.dropdown-option {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-instant) ease;
+}
+.dropdown-option:hover,
+.dropdown-option:focus-visible {
+  background: var(--color-surface-alt);
+  outline: none; /* the row's own background swap IS the focus indicator here, consistent with a native <select>'s highlighted-row treatment */
+}
+.dropdown-option-selected {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------
+ * 12. COLLAPSIBLE SECTIONS & CARDS
+ * One consistent collapse/expand mechanism reused for every top-level
+ * `<section>` (Profiles, Categories, Block List) AND for each
+ * individual category card's rule list and rule-group card (see
+ * options.js's renderRuleGroup) — same chevron-rotation language, same
+ * collapse-body treatment, everywhere. JS toggles `.collapsed` on the
+ * body and the chevron together (see options.js's `setCollapsed`
+ * helper).
+ * ------------------------------------------------------------------- */
+.collapse-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--space-2);
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.collapse-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  transition: transform var(--duration-fast) var(--ease-calm);
+}
+.collapse-chevron.collapsed { transform: rotate(-90deg); }
+
+/* max-height is set to an explicit pixel value by JS at the moment of
+   toggling (see options.js) — animating max-height from/to `auto` isn't
+   possible, so this class alone only supplies the collapsed END state
+   and the transition; the actual numbers are computed per-element. */
+.collapsible-body {
+  overflow: hidden;
+  transition-property: max-height, opacity, margin-top;
+  transition-duration: var(--duration-base);
+  transition-timing-function: var(--ease-calm);
+}
+.collapsible-body.collapsed {
+  max-height: 0 !important;
+  opacity: 0;
+  margin-top: 0 !important;
+}

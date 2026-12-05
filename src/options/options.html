@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Ratio — Settings</title>
+<!-- Shared design tokens/components (colors, spacing, .btn/.field/.banner/.input
+     etc.) used by both this page and the popup — see src/shared/theme.css. -->
+<link rel="stylesheet" href="../shared/theme.css">
+<style>
+  /* Page-specific layout only. Anything that's a reusable color/spacing/
+     component value lives in theme.css instead — this block only contains
+     rules unique to the options page's structure. */
+  * { box-sizing: border-box; }
+  /* Smooth-scrolls the quick-nav's #section-* anchor jumps instead of an
+     instant snap. theme.css's global prefers-reduced-motion override
+     already forces `scroll-behavior: auto !important` back for users who
+     asked for less motion, so this needs no separate opt-out here. */
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--color-text);
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 var(--space-5) var(--space-5);
+    background: var(--color-bg);
+  }
+  h2 { font-size: var(--font-size-lg); margin: 0 0 var(--space-3) 0; }
+  /* Inside a .collapse-toggle header button, the h2 sits beside (not
+     above) the chevron icon — its usual bottom margin would misalign it
+     vertically against align-items:center, so it's zeroed here, and the
+     button itself gets a consistent comfortable tap area/padding instead
+     (min-height matches every other interactive element in this UI). */
+  .collapse-toggle {
+    min-height: var(--tap-min);
+    padding: var(--space-1) 0;
+    margin-bottom: var(--space-3);
+  }
+  .collapse-toggle h2 { margin: 0; }
+  /* Sections use a soft shadow for elevation instead of a border faking
+     depth against the page background (see better-ui_SKILL.md, "shadows
+     for elevation, borders for structure") — the border here would have
+     served no structural purpose, it only ever separated the card from
+     var(--color-bg) behind it. */
+  section {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+    scroll-margin-top: 96px; /* keeps a jumped-to section clear of the sticky header */
+  }
+
+  /* Sticky bar pinned to the top of the viewport so the page title and the
+     Save button stay reachable no matter how far the user has scrolled down
+     this long settings document. */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-4) 0;
+    margin: 0 calc(-1 * var(--space-5)) 0;
+    padding-left: var(--space-5);
+    padding-right: var(--space-5);
+  }
+  .top-bar h1 {
+    font-size: var(--font-size-xl);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  /* Brand mark rendered in the sage primary color — matches the same
+     treatment as the popup's header icon for visual consistency between
+     the two pages. */
+  .top-bar h1 .icon { color: var(--color-primary); }
+
+  /* Lightweight horizontal quick-nav directly under the sticky bar, letting
+     users jump straight to a section instead of scrolling through all of
+     Profiles/Categories/Block List. */
+  .quick-nav {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    padding: var(--space-3) 0;
+    margin-bottom: var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+  .quick-nav a {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    font-weight: 600;
+    padding: var(--space-1) 0;
+  }
+  .quick-nav a:hover { color: var(--color-primary); }
+
+  .row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+
+  /* Each category is its own draggable card containing a name/color/weight
+     header row plus a list of keyword/channel match rules underneath.
+     Radius is strictly smaller than the enclosing section's --radius-lg
+     (concentric nesting — see better-ui_SKILL.md) so the two never read
+     as visually identical/flat against each other. */
+  .category-row {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+    background: var(--color-surface-alt);
+    transition-property: opacity, transform, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-calm);
+  }
+  /* Applied to the row currently being dragged: dims it and gives it a
+     tactile "picked up" lift (slight scale + shadow) instead of a flat,
+     static dim, so the drag reads as physically grabbing a card rather
+     than just a passive opacity change. */
+  .category-row.dragging {
+    opacity: 0.5;
+    transform: scale(1.02);
+    box-shadow: var(--shadow-lg);
+  }
+  /* Only the small grip icon invites dragging now (see the
+     .category-drag-handle comment in options.js for why) — the row
+     itself uses the normal cursor everywhere else, including over its
+     text inputs, so a click-drag inside them reads as text selection. */
+  .category-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap-min);
+    height: var(--tap-min);
+    cursor: grab;
+    color: var(--color-text-secondary);
+    flex-shrink: 0;
+  }
+  .category-drag-handle:active { cursor: grabbing; }
+  .category-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+  .category-head input[type="text"] { flex: 1; }
+
+  /* The rotary dial widget (src/shared/dial.js) mounts here — this class
+     just centers it within whatever row/flex layout it's dropped into.
+     Structural sizing lives in theme.css's own .dial rule. */
+  .dial-mount { display: flex; align-items: center; justify-content: center; }
+
+  /* Padding-consistency pass: every distinct content row/card in this UI
+     uses the --space-* scale, including this one (previously had margin
+     but no padding of its own). White surface + a small radius makes
+     each rule read as its own nested card sitting one shade lighter than
+     the --color-surface-alt category card it lives inside — the same
+     "smaller radius nested in larger" relationship the section/category
+     pairing already uses. */
+  .rule-row {
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-1) 0;
+    align-items: center;
+    padding: var(--space-2);
+    background: var(--color-surface);
+    border-radius: var(--radius-xs);
+  }
+  .rule-row .dropdown { width: 150px; flex-shrink: 0; }
+  .rule-row input[type="text"] { flex: 1; }
+
+  /* One collapsible card representing a whole batch of keyword rules
+     added together by "Add Keywords from Video" (see
+     createVideoTagFetcher/renderRuleGroup in options.js), instead of one
+     .rule-row per keyword. Same white-surface/--radius-xs treatment as a
+     plain .rule-row (they're siblings inside the same rules list), so a
+     collapsed group reads as "one more rule-shaped thing in the list"
+     rather than a visually heavier container. `overflow: hidden` clips
+     the collapsible body's corners to match while collapsed. */
+  .rule-group {
+    margin: var(--space-1) 0;
+    background: var(--color-surface);
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+  }
+  .rule-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .rule-group-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Rules inside an expanded group sit one shade darker than the card's
+     own white background — the same "nested content reads as a distinct
+     layer" idea as .rule-row inside .category-row, just one step
+     shallower since the group card itself is already the smallest
+     surface in the hierarchy. */
+  .rule-group .collapsible-body { padding: 0 var(--space-2) var(--space-2); }
+  .rule-group .rule-row { background: var(--color-surface-alt); }
+
+  /* "Add Keywords from Video" control — a link input, a button, and a
+     terse one-line status ("Added 4 keywords.", or an error) that appears
+     only after a fetch attempt. */
+  .video-fetch {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+  .video-fetch input[type="text"] { flex: 1; min-width: 160px; }
+  .video-fetch-status {
+    flex-basis: 100%;
+    margin: 0;
+    min-height: 1em;
+  }
+
+  /* Dashed border marks the "Other" row as a catch-all bucket rather than a
+     real editable category — this border IS structural (it's the visual
+     language distinguishing "catch-all" from a real category), so it's
+     kept per better-ui's "borders for structure" carve-out rather than
+     converted to a shadow. */
+  .other-row {
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+    background: var(--color-surface-alt);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .other-row .other-row-text { flex: 1; }
+  .other-row strong { display: block; margin-bottom: var(--space-1); }
+
+  .toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); }
+  .list-empty { color: var(--color-text-secondary); font-size: var(--font-size-xs); font-style: italic; }
+</style>
+</head>
+<body>
+  <!-- This is the full Ratio settings page. It is opened either from
+       the popup's "Open full settings" link (see src/popup/popup.html) or
+       from the extension's right-click context menu — the popup only shows a
+       compact quick-toggle view, while every profile/category/rule edit that
+       needs more room happens here. Everything is read from and written to
+       chrome.storage.sync via core/storage.js, and any YouTube tab that
+       already has content-entry.js running picks up a saved change on its
+       next re-check, without needing a page reload. -->
+
+  <!-- Hidden SVG sprite: every icon used on this page is a <use> reference
+       into one of these <symbol> definitions, so the icon markup stays tiny
+       and every icon shares one single source of truth for its path data. -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="icon-dial" viewBox="0 0 24 24">
+      <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>
+    </symbol>
+    <symbol id="icon-grip" viewBox="0 0 24 24">
+      <circle cx="9" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>
+    </symbol>
+    <symbol id="icon-check-circle" viewBox="0 0 24 24">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
+    </symbol>
+    <symbol id="icon-alert-triangle" viewBox="0 0 24 24">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <polyline points="6 9 12 15 18 9"></polyline>
+    </symbol>
+  </svg>
+
+  <!-- Sticky title bar: stays pinned to the top of the viewport while the
+       rest of this long page scrolls underneath it, so the Save button
+       (id="saveBtn", listened to in options.js) is always reachable. -->
+  <div class="top-bar">
+    <h1>
+      <svg class="icon" aria-hidden="true" width="20" height="20"><use href="#icon-dial"></use></svg>
+      Ratio — Settings
+    </h1>
+    <button id="saveBtn" class="btn btn-primary">Save Profile</button>
+  </div>
+
+  <!-- Quick-nav: jump links into the sections below. -->
+  <nav aria-label="Settings sections" class="quick-nav">
+    <a href="#section-profiles">Profiles</a>
+    <a href="#section-categories">Categories</a>
+    <a href="#section-lists">Block List</a>
+    <a href="#section-training">Training &amp; Behavior</a>
+  </nav>
+
+  <!-- Status banners are floating "toasts" (theme.css's .toast: fixed
+       bottom-right, doesn't push page content around) rather than inline
+       banners — hidden by default (theme.css's .banner rule starts at
+       opacity:0/visibility:hidden); options.js's showQuotaBanner()/
+       showSavedBanner()/hideBanners() toggle the `.visible` class, which
+       lets the appearance/disappearance actually CSS-transition (fade +
+       small rise) instead of an instant display:none jump. showQuotaBanner()
+       also plays a restrained `.shake` (never the only cue — the red
+       color/icon already say "error" on their own); showSavedBanner() pops
+       its checkmark icon in with `.pop-in`. -->
+  <div id="quotaBanner" class="banner banner-error toast">
+    <svg class="icon" aria-hidden="true"><use href="#icon-alert-triangle"></use></svg>
+    Storage limit reached. Reduce the number of rules/categories and try saving again.
+  </div>
+  <div id="savedBanner" class="banner banner-success toast">
+    <svg class="icon" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
+    Saved.
+  </div>
+
+  <!-- Every section below uses the same collapse pattern: a
+       .collapse-toggle button (the whole header row is clickable, not
+       just a tiny icon) wrapping the heading + a chevron that rotates via
+       .collapse-chevron, controlling a sibling .collapsible-body whose
+       expand/collapse is driven by options.js's setCollapsed() helper. -->
+  <section id="section-profiles">
+    <button class="collapse-toggle" aria-expanded="true" aria-controls="body-profiles">
+      <h2>Profiles</h2>
+      <svg class="icon collapse-chevron" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+    </button>
+    <div class="collapsible-body" id="body-profiles">
+      <div class="row">
+        <!-- Custom dropdown (src/shared/dropdown.js) mounts here in place
+             of a native <select> — see profileSelectMount in options.js. -->
+        <div id="profileSelectMount" style="flex:1;"></div>
+        <button id="setActiveBtn" class="btn btn-primary">Set Active</button>
+        <!-- Shown briefly while loadProfile() awaits its storage read after
+             switching profiles — see options.js. Hidden by default. -->
+        <span id="profileLoadingSpinner" class="spinner" role="status" hidden>
+          <span class="sr-only">Loading profile…</span>
+        </span>
+      </div>
+      <div class="toolbar">
+        <button id="newProfileBtn" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+          New Profile
+        </button>
+        <button id="duplicateProfileBtn" class="btn btn-outline">Duplicate</button>
+        <button id="deleteProfileBtn" class="btn btn-danger">Delete</button>
+      </div>
+      <div class="field">
+        <label for="profileNameInput" class="label">Name:</label>
+        <input type="text" id="profileNameInput" class="input" />
+      </div>
+    </div>
+  </section>
+
+  <section id="section-categories">
+    <button class="collapse-toggle" aria-expanded="true" aria-controls="body-categories">
+      <h2>Categories</h2>
+      <svg class="icon collapse-chevron" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+    </button>
+    <div class="collapsible-body" id="body-categories">
+      <div id="categoriesList"></div>
+      <div class="other-row" id="otherRow">
+        <div class="other-row-text">
+          <strong>Other</strong>
+          <div class="help-text">Catch-all for anything not matched by a category or rule.</div>
+        </div>
+        <div id="otherDialMount" class="dial-mount"></div>
+      </div>
+      <button id="addCategoryBtn" class="btn btn-outline btn-block">
+        <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+        Add Category
+      </button>
+    </div>
+  </section>
+
+  <section id="section-lists">
+    <button class="collapse-toggle" aria-expanded="true" aria-controls="body-block">
+      <h2>Block List</h2>
+      <svg class="icon collapse-chevron" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+    </button>
+    <div class="collapsible-body" id="body-block">
+      <div id="blockList"></div>
+      <button id="addBlockRuleBtn" class="btn btn-outline">
+        <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+        Add Block Rule
+      </button>
+      <!-- "Fetch tags from a video link" control mounts here — see
+           createVideoTagFetcher() in options.js. -->
+      <div id="blockVideoFetchMount"></div>
+    </div>
+  </section>
+
+  <section id="section-training">
+    <button class="collapse-toggle" aria-expanded="true" aria-controls="body-training">
+      <h2>Training &amp; Behavior</h2>
+      <svg class="icon collapse-chevron" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+    </button>
+    <div class="collapsible-body" id="body-training">
+      <p class="help-text">Cosmetic hiding always works. Training clicks YouTube's own feedback so recommendations change everywhere. All training is off by default, capped, and logged locally.</p>
+      <label class="checkbox-row"><input type="checkbox" id="trainEnabled" /> Tell YouTube with “Not interested”</label>
+      <label class="checkbox-row"><input type="checkbox" id="trainDontRecommend" /> Also use “Don’t recommend channel” for blocked videos</label>
+      <label class="checkbox-row"><input type="checkbox" id="trainRemoveHistory" /> Queue blocked videos for history removal</label>
+      <label class="checkbox-row"><input type="checkbox" id="autoReloadOpt" /> Auto-reload pages to fetch more matching videos</label>
+      <label class="checkbox-row"><input type="checkbox" id="autoCloseOpt" /> Auto-close blocked watch pages (otherwise show a Close button)</label>
+      <div class="toolbar" style="margin-top:12px;">
+        <button id="viewAuditBtn" class="btn btn-outline">View training log</button>
+        <button id="clearAuditBtn" class="btn btn-outline">Clear training log</button>
+      </div>
+      <div id="auditLog" class="help-text" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <script src="../core/model.js"></script>
+  <script src="../core/storage.js"></script>
+  <script src="../core/ruleEngine.js"></script>
+  <script src="../core/feedback.js"></script>
+  <!-- The rotary dial widget (weight controls for each category + Other)
+       and the custom dropdown (replaces native <select>s) are small
+       standalone UI components with no dependency on __Ratio.core —
+       see src/shared/dial.js / src/shared/dropdown.js for why they're a
+       separate global namespace instead of living under that one. -->
+  <script src="../shared/dial.js"></script>
+  <script src="../shared/dropdown.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

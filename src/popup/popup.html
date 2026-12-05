@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Ratio</title>
+<!-- Shared design tokens (colors, spacing, type) and reusable component
+     classes (.btn, .field, .checkbox-row, .input, etc.) used by both the
+     popup and the full options page. Loaded before the page-specific
+     <style> block below so popup-only rules can rely on its variables
+     and override only what's truly popup-specific (fixed width, header
+     layout). -->
+<link rel="stylesheet" href="../shared/theme.css">
+<style>
+  /* Popup-specific layout only — colors, spacing, and font sizing all
+     come from theme.css so this extension's two pages stay visually
+     consistent. */
+  body {
+    width: 320px;
+    margin: 0;
+    padding: var(--space-4);
+  }
+  .popup-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4) 0;
+  }
+  /* Brand mark rendered in the sage primary color — the one deliberate
+     spot of brand color in an otherwise black/white/gray layout. */
+  .popup-header .icon { color: var(--color-primary); }
+  .popup-header h1 {
+    font-size: var(--font-size-lg);
+  }
+  fieldset {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+    margin: 0 0 var(--space-4) 0;
+  }
+  legend {
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    padding: 0 var(--space-1);
+    color: var(--color-text-secondary);
+  }
+  .popup-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-4) 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+</style>
+</head>
+<body>
+  <!-- This is the small popup that appears when the user clicks the
+       Ratio toolbar icon. It is a lightweight control panel,
+       not the full settings page: it lets the user instantly switch
+       which saved profile is active, pause the whole extension, and
+       toggle which YouTube surfaces (Home, Search, Watch Sidebar,
+       Shorts) get filtered — all without navigating to the full
+       options page. Every control here is wired up by popup.js, which
+       reads and writes the same `settings` object the content scripts
+       read on every YouTube page load, so changes made here take
+       effect on already-open YouTube tabs almost immediately. -->
+
+  <!-- Hidden SVG sprite: defines icons once as <symbol>s so they can be
+       reused elsewhere in this document via <svg class="icon"><use
+       href="#icon-NAME"></use></svg> without duplicating path data or
+       relying on an icon font/emoji. -->
+  <svg style="display:none">
+    <symbol id="icon-dial" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="21" x2="4" y2="14"></line>
+      <line x1="4" y1="10" x2="4" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12" y2="3"></line>
+      <line x1="20" y1="21" x2="20" y2="16"></line>
+      <line x1="20" y1="12" x2="20" y2="3"></line>
+      <line x1="1" y1="14" x2="7" y2="14"></line>
+      <line x1="9" y1="8" x2="15" y2="8"></line>
+      <line x1="17" y1="16" x2="23" y2="16"></line>
+    </symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+      <polyline points="15 3 21 3 21 9"></polyline>
+      <line x1="10" y1="14" x2="21" y2="3"></line>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="6 9 12 15 18 9"></polyline>
+    </symbol>
+  </svg>
+
+  <div class="popup-header stagger-enter" style="animation-delay: 0ms">
+    <svg class="icon" aria-hidden="true"><use href="#icon-dial"></use></svg>
+    <h1>Ratio</h1>
+  </div>
+
+  <!-- Shown while loadAndRender()'s async storage read is in flight;
+       hidden (and #popupContent revealed) as soon as it resolves. On
+       the common near-instant read this just flashes briefly, but it
+       keeps a slow/throttled sync read from leaving a blank-looking
+       popup with no feedback. -->
+  <div id="loadingState" class="popup-loading">
+    <span class="spinner" aria-hidden="true"></span>
+    <span class="sr-only">Loading…</span>
+  </div>
+
+  <div id="popupContent" hidden>
+    <div class="field stagger-enter" style="animation-delay: 60ms">
+      <label id="profileSelectLabel" class="label">Active Profile</label>
+      <!-- Custom dropdown (src/shared/dropdown.js) mounts here in place
+           of a native <select> — see profileSelectMount in popup.js. Its
+           trigger button carries its own aria-label, so this <label>
+           is purely visual (not a for="" association to a real form
+           control the browser understands). -->
+      <div id="profileSelectMount"></div>
+    </div>
+
+    <div class="field stagger-enter" style="animation-delay: 120ms">
+      <label class="checkbox-row">
+        <span class="switch">
+          <input type="checkbox" id="pauseToggle" />
+          <span class="switch-track"></span>
+          <span class="switch-thumb"></span>
+        </span>
+        Pause
+      </label>
+    </div>
+
+    <fieldset class="stagger-enter" style="animation-delay: 180ms">
+      <legend>Surfaces</legend>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceHome" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Home</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceSearch" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Search</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceWatch" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Watch Sidebar</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceShorts" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Shorts</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceHistory" /><span class="switch-track"></span><span class="switch-thumb"></span></span> History (for cleanup)</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="surfaceSubs" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Subscriptions</label>
+    </fieldset>
+
+    <fieldset class="stagger-enter" style="animation-delay: 200ms">
+      <legend>Retrain YouTube (opt-in)</legend>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="trainEnabled" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Tell YouTube (Not interested)</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="trainDontRecommend" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Also “Don’t recommend channel”</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="trainRemoveHistory" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Queue history removal</label>
+      <div class="help-text">Off by default. Capped per day, logged locally. Cosmetic hiding always works.</div>
+    </fieldset>
+
+    <fieldset class="stagger-enter" style="animation-delay: 220ms">
+      <legend>Disruptive actions (opt-in)</legend>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="autoReload" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Auto-reload to fetch more</label>
+      <label class="checkbox-row"><span class="switch"><input type="checkbox" id="autoCloseBlocked" /><span class="switch-track"></span><span class="switch-thumb"></span></span> Auto-close blocked videos</label>
+    </fieldset>
+
+    <button id="openOptions" class="btn btn-outline btn-block stagger-enter" style="animation-delay: 240ms">
+      <svg class="icon" aria-hidden="true"><use href="#icon-external"></use></svg>
+      Open full settings
+    </button>
+  </div>
+
+  <script src="../core/model.js"></script>
+  <script src="../core/storage.js"></script>
+  <!-- The custom dropdown (replaces the native profile <select>) is a
+       small standalone UI component with no dependency on
+       __Ratio.core — see src/shared/dropdown.js. -->
+  <script src="../shared/dropdown.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
